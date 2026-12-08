@@ -162,9 +162,11 @@
   .msg-actions .mini-btn svg { width: 16px; height: 16px; }
   .msg-actions .mini-btn.toggled { color: #fff; background: #333; }
   .thinking { display: flex; align-items: center; gap: 8px; color: #9a9a9a; padding: 6px 0; font-size: 15px; }
-  .thinking .pulse { width: 10px; height: 10px; border-radius: 50%; background: #ececec; animation: pulse 1s ease-in-out infinite; }
   .thinking.think-status { font-size: 13.5px; line-height: 1.4; padding: 2px 0 6px; white-space: nowrap; }
-  .thinking.think-status .pulse { width: 8px; height: 8px; flex: 0 0 auto; }
+  .thinking .spinner {
+    width: 14px; height: 14px; border-radius: 50%; flex: 0 0 auto;
+    border: 2px solid #3d3d3d; border-top-color: #ececec; animation: spin .8s linear infinite;
+  }
   .think-line { margin: 2px 0 8px; }
   .think-toggle {
     display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px;
@@ -1108,11 +1110,15 @@
     }
     return parts.join("\n\n");
   }
-  function buildThinkSummary(thinkingText) {
+  function buildThinkSummary(thinkingText, line) {
     // One small grey line above the answer. The full thinking text
     // stays hidden until the line is tapped; it never opens itself.
-    var line = document.createElement("div");
+    // When the live "Thinking…" status line is passed in, that same
+    // element becomes this summary instead of a new line appearing.
+    line = line || document.createElement("div");
     line.className = "think-line";
+    line.removeAttribute("role");
+    line.innerHTML = "";
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "think-toggle";
@@ -1159,22 +1165,28 @@
     threadEl.appendChild(wrap);
 
     var waitingShown = false;
+    var statusEl = null;
     function showThinking() {
+      // Shown for every reply while it is being generated, even when
+      // the Thinking switch is off, so the wait is never a bare dot.
+      // With Qwen thinking on, this same line becomes the expandable
+      // thinking summary once the answer arrives.
       waitingShown = false;
       wrap.innerHTML = "";
       var thinking = document.createElement("div");
-      thinking.className = "thinking" + (request.think ? " think-status" : "");
-      thinking.innerHTML = '<span class="pulse"></span>';
-      if (request.think) {
-        var thinkingLabel = document.createElement("span");
-        thinkingLabel.textContent = "Thinking…";
-        thinking.appendChild(thinkingLabel);
-      }
+      thinking.className = "thinking think-status";
+      thinking.setAttribute("role", "status");
+      thinking.innerHTML = '<span class="spinner" aria-hidden="true"></span>';
+      var thinkingLabel = document.createElement("span");
+      thinkingLabel.textContent = "Thinking…";
+      thinking.appendChild(thinkingLabel);
+      statusEl = thinking;
       wrap.appendChild(thinking);
     }
     function showWaiting() {
       if (waitingShown) return;
       waitingShown = true;
+      statusEl = null;
       wrap.innerHTML = "";
       var note = document.createElement("div");
       note.className = "wait-status";
@@ -1294,9 +1306,10 @@
         chat.updated = Date.now();
         save(); renderSidebar();
         var thinkWasOpen = !!wrap.querySelector(".think-line.open");
+        var existingLine = wrap.querySelector(".think-line") || statusEl;
         wrap.innerHTML = "";
         if (thinkText) {
-          var summary = buildThinkSummary(thinkText);
+          var summary = buildThinkSummary(thinkText, existingLine);
           if (thinkWasOpen) summary.querySelector(".think-toggle").click();
           wrap.appendChild(summary);
         }
@@ -1381,12 +1394,18 @@
             if (thinkPanelEl) thinkPanelEl.textContent = currentThinking().trim();
             if (full.trim()) {
               if (!bodyEl) {
-                wrap.innerHTML = "";
                 var thinkTextNow = currentThinking().trim();
                 if (thinkTextNow) {
-                  var summaryEl = buildThinkSummary(thinkTextNow);
+                  var summaryEl = buildThinkSummary(thinkTextNow, statusEl);
                   thinkPanelEl = summaryEl.querySelector(".think-panel");
-                  wrap.appendChild(summaryEl);
+                  if (summaryEl.parentNode !== wrap) {
+                    wrap.innerHTML = "";
+                    wrap.appendChild(summaryEl);
+                  }
+                  statusEl = summaryEl;
+                } else {
+                  wrap.innerHTML = "";
+                  statusEl = null;
                 }
                 bodyEl = document.createElement("div");
                 bodyEl.className = "md";
@@ -1437,7 +1456,7 @@
             // Start clean, so held-back text from the failed attempt
             // cannot mix into the next one.
             rawFull = ""; full = ""; bodyEl = null; separatedThinking = false;
-            separatedThinkText = ""; thinkPanelEl = null;
+            separatedThinkText = ""; thinkPanelEl = null; statusEl = null;
             attempt();
           }, delay);
           return;
