@@ -887,6 +887,20 @@
   }
 
   /* ---------- streaming ---------- */
+  function fixBrandNames(text) {
+    // The model sometimes writes the brand names in Bangla script;
+    // always show them in English. Longer HavenCraft forms first,
+    // so the shorter Haven forms cannot match inside them.
+    return String(text || "")
+      .split("হ্যাভেনক্রাফটের").join("HavenCraft-এর")
+      .split("হ্যাভেনক্রাফট").join("HavenCraft")
+      .split("হাভেনক্রাফট").join("HavenCraft")
+      .split("হ্যাভেন").join("Haven")
+      .split("হয়েন").join("Haven")
+      .split("এইভন").join("Haven")
+      .split("এআই সহকারী").join("assistant")
+      .split("এআই").join("assistant");
+  }
   function cleanAssistantText(text) {
     // Replies saved by older versions can contain think-tag text;
     // strip it so it never shows in the chat again.
@@ -898,7 +912,7 @@
     out = out.replace(/<think>[\s\S]*?<\/think>/gi, "");
     out = out.replace(/<think>[\s\S]*$/i, "");
     out = out.replace(/<\/think>/gi, "");
-    return out.replace(/^\n+/, "");
+    return fixBrandNames(out.replace(/^\n+/, ""));
   }
   function wakeServer() {
     // Any hit on the proxy address starts the machine, even though this
@@ -988,7 +1002,7 @@
     function paint() {
       rafPending = false;
       if (!bodyEl) return;
-      bodyEl.innerHTML = renderMarkdown(full);
+      bodyEl.innerHTML = renderMarkdown(fixBrandNames(full));
       bodyEl.classList.add("stream-cursor");
       if (nearBottom()) scrollToBottom(false);
     }
@@ -1019,6 +1033,7 @@
         return;
       }
       if (full) {
+        full = fixBrandNames(full);
         var msg = { role: "assistant", content: full };
         chat.messages.push(msg);
         chat.updated = Date.now();
