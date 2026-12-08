@@ -166,6 +166,12 @@
   .thinking { display: flex; align-items: center; gap: 8px; color: #9a9a9a; padding: 6px 0; font-size: 15px; }
   .thinking .pulse { width: 10px; height: 10px; border-radius: 50%; background: #ececec; animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { transform: scale(.7); opacity: .45; } 50% { transform: scale(1.15); opacity: 1; } }
+  .wait-status { display: flex; align-items: center; gap: 9px; color: #9a9a9a; padding: 6px 0; font-size: 15px; }
+  .wait-status .spinner {
+    width: 16px; height: 16px; border-radius: 50%; flex: 0 0 auto;
+    border: 2px solid #3d3d3d; border-top-color: #ececec; animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .stream-cursor::after { content: "▍"; color: #9a9a9a; animation: blink .8s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
   .error-inline {
@@ -982,7 +988,14 @@
     }
     return text;
   }
-  function streamReply(chat, isRetry, request) {
+  function wakeServer() {
+    // Any hit on the proxy address starts the machine, even though this
+    // GET is not a chat request and its reply is ignored.
+    try {
+      fetch(API_BASE + "/", { method: "GET", mode: "no-cors", cache: "no-store" }).catch(function () {});
+    } catch (e) {}
+  }
+  function streamReply(chat, request) {
     // Capture the picked model now so an auto-retry reuses the same one;
     // a new pick applies from the next message.
     if (!request) {
@@ -991,27 +1004,42 @@
         think: selectedModel === "qwen" && thinkingOn
       };
     }
+    wakeServer();
     streaming = true; updateSendBtn();
-    abortCtrl = ("AbortController" in window) ? new AbortController() : null;
-    var retryTimer = null;
-    if (abortCtrl && abortCtrl.signal.addEventListener) {
-      abortCtrl.signal.addEventListener("abort", function () {
-        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; finish(null); }
-      });
-    }
 
     var wrap = document.createElement("div");
     wrap.className = "msg-assistant";
-    var thinking = document.createElement("div");
-    thinking.className = "thinking";
-    thinking.innerHTML = '<span class="pulse"></span>';
-    if (request.think) {
-      var thinkingLabel = document.createElement("span");
-      thinkingLabel.textContent = "Thinking…";
-      thinking.appendChild(thinkingLabel);
-    }
-    wrap.appendChild(thinking);
     threadEl.appendChild(wrap);
+
+    var waitingShown = false;
+    function showThinking() {
+      waitingShown = false;
+      wrap.innerHTML = "";
+      var thinking = document.createElement("div");
+      thinking.className = "thinking";
+      thinking.innerHTML = '<span class="pulse"></span>';
+      if (request.think) {
+        var thinkingLabel = document.createElement("span");
+        thinkingLabel.textContent = "Thinking…";
+        thinking.appendChild(thinkingLabel);
+      }
+      wrap.appendChild(thinking);
+    }
+    function showWaiting() {
+      if (waitingShown) return;
+      waitingShown = true;
+      wrap.innerHTML = "";
+      var note = document.createElement("div");
+      note.className = "wait-status";
+      note.setAttribute("role", "status");
+      note.innerHTML = '<span class="spinner" aria-hidden="true"></span>';
+      var noteText = document.createElement("span");
+      noteText.textContent = "Please wait a moment…";
+      note.appendChild(noteText);
+      wrap.appendChild(note);
+      if (nearBottom()) scrollToBottom(false);
+    }
+    showThinking();
     scrollToBottom(false);
 
     var history = chat.messages.slice(-20).map(function (m) {
@@ -1034,6 +1062,24 @@
     var rawFull = "";
     var bodyEl = null;
     var rafPending = false;
+    var finished = false;
+    var stopped = false;
+    var retryTimer = null;
+    var attemptCtrl = null;
+    var timeoutTimer = null;
+    var deadline = Date.now() + 3 * 60 * 1000;
+
+    // One controller for the whole reply, so Stop works both while an
+    // attempt is running and while waiting to try again.
+    abortCtrl = ("AbortController" in window) ? new AbortController() : null;
+    if (abortCtrl && abortCtrl.signal.addEventListener) {
+      abortCtrl.signal.addEventListener("abort", function () {
+        stopped = true;
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; finish(null); }
+        else if (attemptCtrl) attemptCtrl.abort();
+      });
+    }
+
     function paint() {
       rafPending = false;
       if (!bodyEl) return;
@@ -1045,6 +1091,10 @@
       if (!rafPending) { rafPending = true; requestAnimationFrame(paint); }
     }
     function finish(errorMsg) {
+      if (finished) return;
+      finished = true;
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+      if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
       streaming = false; abortCtrl = null; updateSendBtn();
       if (errorMsg && !full) {
         wrap.innerHTML = "";
@@ -1080,98 +1130,124 @@
       if (nearBottom()) scrollToBottom(false);
     }
 
-    fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Api-Key": getKey() },
-      body: JSON.stringify(payload),
-      signal: abortCtrl ? abortCtrl.signal : undefined
-    }).then(function (res) {
-      if (!res.ok) { var httpErr = new Error("HTTP " + res.status); httpErr.status = res.status; throw httpErr; }
-      if (!res.body || !res.body.getReader) {
-        return res.text().then(function (t) {
-          t.split("\n").forEach(function (line) {
-            line = line.trim();
-            if (!line) return;
-            try {
-              var j = JSON.parse(line);
-              if (j.message && j.message.content) rawFull += j.message.content;
-            } catch (e) {}
-          });
-          full = visibleContent(rawFull);
-          finish(full ? null : "No reply from the server.");
-        });
+    function attempt() {
+      if (finished || stopped) return;
+      var attemptStarted = Date.now();
+      var answered = false;
+      var timedOut = false;
+      attemptCtrl = ("AbortController" in window) ? new AbortController() : null;
+      if (attemptCtrl) {
+        // A single attempt gets about 20 seconds to get an answer, so a
+        // hung request cannot block the retry loop. Once the server
+        // answers, the reply itself may stream for longer than this.
+        timeoutTimer = setTimeout(function () {
+          timedOut = true;
+          attemptCtrl.abort();
+        }, 20000);
       }
-      var reader = res.body.getReader();
-      var decoder = new TextDecoder();
-      var buffer = "";
-      function handleLine(line) {
-        line = line.trim();
-        if (!line) return;
-        var json;
-        try { json = JSON.parse(line); } catch (e) { return; }
-        if (json.error) throw new Error(json.error);
-        var message = json.message;
-        if (!message) return;
-        // message.thinking is dropped on purpose: the "Thinking…"
-        // indicator stays up until the first answer text arrives.
-        if (message.content) {
-          rawFull += message.content;
-          full = visibleContent(rawFull);
-          if (full.trim()) {
-            if (!bodyEl) {
-              wrap.innerHTML = "";
-              bodyEl = document.createElement("div");
-              bodyEl.className = "md";
-              wrap.appendChild(bodyEl);
+      function clearAttemptTimeout() {
+        if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
+      }
+
+      fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Api-Key": getKey() },
+        body: JSON.stringify(payload),
+        signal: attemptCtrl ? attemptCtrl.signal : undefined
+      }).then(function (res) {
+        answered = true;
+        clearAttemptTimeout();
+        if (!res.ok) { var httpErr = new Error("HTTP " + res.status); httpErr.status = res.status; throw httpErr; }
+        // The server answered, so the waiting note goes away and the
+        // normal thinking indicator takes over until text arrives.
+        if (!bodyEl) showThinking();
+        if (!res.body || !res.body.getReader) {
+          return res.text().then(function (t) {
+            t.split("\n").forEach(function (line) {
+              line = line.trim();
+              if (!line) return;
+              try {
+                var j = JSON.parse(line);
+                if (j.message && j.message.content) rawFull += j.message.content;
+              } catch (e) {}
+            });
+            full = visibleContent(rawFull);
+            finish(full ? null : "No reply from the server.");
+          });
+        }
+        var reader = res.body.getReader();
+        var decoder = new TextDecoder();
+        var buffer = "";
+        function handleLine(line) {
+          line = line.trim();
+          if (!line) return;
+          var json;
+          try { json = JSON.parse(line); } catch (e) { return; }
+          if (json.error) throw new Error(json.error);
+          var message = json.message;
+          if (!message) return;
+          // message.thinking is dropped on purpose: the "Thinking…"
+          // indicator stays up until the first answer text arrives.
+          if (message.content) {
+            rawFull += message.content;
+            full = visibleContent(rawFull);
+            if (full.trim()) {
+              if (!bodyEl) {
+                wrap.innerHTML = "";
+                bodyEl = document.createElement("div");
+                bodyEl.className = "md";
+                wrap.appendChild(bodyEl);
+              }
+              schedulePaint();
             }
-            schedulePaint();
           }
         }
-      }
-      function pump() {
-        return reader.read().then(function (result) {
-          if (result.done) {
-            buffer += decoder.decode();
-            handleLine(buffer);
-            buffer = "";
-            finish(null);
-            return;
-          }
-          buffer += decoder.decode(result.value, { stream: true });
-          var lines = buffer.split("\n");
-          buffer = lines.pop();
-          lines.forEach(handleLine);
-          return pump();
-        });
-      }
-      return pump();
-    }).catch(function (err) {
-      if (err && err.name === "AbortError") { finish(null); return; }
-      if (err && (err.status === 401 || err.status === 403)) {
-        finish("Wrong API key. Enter the right key and try again.");
-        openKeyGate();
-        return;
-      }
-      if (!isRetry && !full) {
-        // The server may be waking up; wait a few seconds and try once more.
-        wrap.innerHTML = "";
-        var note = document.createElement("div");
-        note.className = "error-inline";
-        note.innerHTML = '<span class="pulse"></span>';
-        var noteText = document.createElement("span");
-        noteText.textContent = "Server is waking up. Trying again…";
-        note.appendChild(noteText);
-        wrap.appendChild(note);
-        if (nearBottom()) scrollToBottom(false);
-        retryTimer = setTimeout(function () {
-          retryTimer = null;
-          wrap.remove();
-          streamReply(chat, true, request);
-        }, 4000);
-        return;
-      }
-      finish("Cannot reach the server.");
-    });
+        function pump() {
+          return reader.read().then(function (result) {
+            if (result.done) {
+              buffer += decoder.decode();
+              handleLine(buffer);
+              buffer = "";
+              finish(null);
+              return;
+            }
+            buffer += decoder.decode(result.value, { stream: true });
+            var lines = buffer.split("\n");
+            buffer = lines.pop();
+            lines.forEach(handleLine);
+            return pump();
+          });
+        }
+        return pump();
+      }).catch(function (err) {
+        clearAttemptTimeout();
+        if (finished) return;
+        if (stopped || (err && err.name === "AbortError" && !timedOut)) { finish(null); return; }
+        if (err && (err.status === 401 || err.status === 403)) {
+          finish("Wrong API key. Enter the right key and try again.");
+          openKeyGate();
+          return;
+        }
+        // No answer at all (network error or the 20-second timeout), or
+        // the gateway in front of the server says it cannot be reached.
+        var unreachable = !answered ||
+          (err && (err.status === 408 || err.status === 502 || err.status === 503 || err.status === 504));
+        if (unreachable && !full && Date.now() < deadline) {
+          showWaiting();
+          // Keep trying the same message about every 8 seconds, counting
+          // from the start of this attempt, for up to 3 minutes.
+          var delay = Math.max(0, 8000 - (Date.now() - attemptStarted));
+          delay = Math.min(delay, Math.max(0, deadline - Date.now()));
+          retryTimer = setTimeout(function () {
+            retryTimer = null;
+            attempt();
+          }, delay);
+          return;
+        }
+        finish("Cannot reach the server.");
+      });
+    }
+    attempt();
   }
 
   /* ---------- chat switching ---------- */
@@ -1248,6 +1324,7 @@
   }
   function pickModel(key) {
     selectedModel = key;
+    if (key === "qwen") thinkingOn = true;
     renderModelUI();
     modelMenu.classList.remove("open");
     modelBtn.setAttribute("aria-expanded", "false");
@@ -1425,6 +1502,7 @@
   updateSendBtn();
   autoGrow();
   if (!isEmpty()) scrollToBottom(false);
+  wakeServer();
   checkStatus(false);
   if (!getKey()) openKeyGate();
 })();
