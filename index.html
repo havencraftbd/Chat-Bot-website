@@ -258,11 +258,9 @@
   .composer-btn { width: 36px; height: 36px; min-height: 36px; display: grid; place-items: center; border-radius: 50%; color: #d6d6d6; flex: 0 0 auto; }
   .composer-btn:hover { background: #3d3d3d; }
   .composer-btn svg { width: 20px; height: 20px; }
-  .composer-btn.listening { background: #5a3230; color: #f3c1bd; animation: pulse 1.2s ease-in-out infinite; }
   #sendBtn { background: #ececec; color: #171717; }
   #sendBtn:hover { background: #fff; }
   #sendBtn svg { width: 18px; height: 18px; }
-  #sendBtn.idle-voice { background: #ececec; }
 
   #scrollDownBtn {
     position: absolute; right: 50%; transform: translateX(50%); bottom: 128px; z-index: 20;
@@ -463,10 +461,7 @@
               </button>
               <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.txt,.md,.json,.csv,.log,.js,.py,.html,.css,.xml,.yml,.yaml,text/*" hidden />
               <div class="spacer"></div>
-              <button type="button" class="composer-btn" id="micBtn" title="Dictate" aria-label="Dictate">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
-              </button>
-              <button type="submit" class="composer-btn idle-voice" id="sendBtn" title="Voice" aria-label="Send message"></button>
+              <button type="submit" class="composer-btn" id="sendBtn" title="Send" aria-label="Send message"></button>
             </div>
           </form>
         </div>
@@ -506,7 +501,6 @@
   var ICONS = {
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
     stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
-    voice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>',
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
     regen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg>',
@@ -524,7 +518,6 @@
   var emptyEl = document.getElementById("emptyState");
   var input = document.getElementById("input");
   var sendBtn = document.getElementById("sendBtn");
-  var micBtn = document.getElementById("micBtn");
   var composerWrap = document.getElementById("composerWrap");
   var slotCenter = document.getElementById("composerSlotCenter");
   var slotBottom = document.getElementById("composerSlotBottom");
@@ -938,15 +931,9 @@
     if (streaming) {
       sendBtn.innerHTML = ICONS.stop;
       sendBtn.title = "Stop generating";
-      sendBtn.classList.remove("idle-voice");
-    } else if (input.value.trim() || pendingImage) {
+    } else {
       sendBtn.innerHTML = ICONS.send;
       sendBtn.title = "Send";
-      sendBtn.classList.remove("idle-voice");
-    } else {
-      sendBtn.innerHTML = ICONS.voice;
-      sendBtn.title = "Voice";
-      sendBtn.classList.add("idle-voice");
     }
   }
   input.addEventListener("input", function () { autoGrow(); updateSendBtn(); });
@@ -960,7 +947,7 @@
   document.getElementById("composer").addEventListener("submit", function (e) {
     e.preventDefault();
     if (streaming) { if (abortCtrl) abortCtrl.abort(); return; }
-    if (!input.value.trim() && !pendingImage) { startDictation(); return; }
+    if (!input.value.trim() && !pendingImage) return;
     submitMessage();
   });
 
@@ -1657,30 +1644,6 @@
     reader.onerror = function () { toast("Could not read the file."); };
     reader.readAsText(file);
   });
-
-  /* ---------- dictation ---------- */
-  var recognition = null;
-  var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRec) micBtn.style.display = "none";
-  function startDictation() {
-    if (!SpeechRec) { toast("Voice input is not available in this browser."); return; }
-    if (recognition) { recognition.stop(); return; }
-    recognition = new SpeechRec();
-    recognition.lang = "bn-BD";
-    recognition.interimResults = true;
-    var base = input.value ? input.value.replace(/\s+$/, "") + " " : "";
-    recognition.onresult = function (e) {
-      var text = "";
-      for (var i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
-      input.value = base + text;
-      autoGrow(); updateSendBtn();
-    };
-    recognition.onend = function () { recognition = null; micBtn.classList.remove("listening"); };
-    recognition.onerror = function () { recognition = null; micBtn.classList.remove("listening"); };
-    micBtn.classList.add("listening");
-    try { recognition.start(); } catch (e) { recognition = null; micBtn.classList.remove("listening"); }
-  }
-  micBtn.addEventListener("click", startDictation);
 
   /* ---------- status ---------- */
   function checkStatus(announce) {
