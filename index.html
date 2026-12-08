@@ -899,7 +899,9 @@
       .split("হয়েন").join("Haven")
       .split("এইভন").join("Haven")
       .split("এআই সহকারী").join("assistant")
-      .split("এআই").join("assistant");
+      .split("এআই").join("assistant")
+      .replace(/\bHavencraft\b/g, "HavenCraft")
+      .replace(/\bhaven\b/g, "Haven");
   }
   function cleanAssistantText(text) {
     // Replies saved by older versions can contain think-tag text;
