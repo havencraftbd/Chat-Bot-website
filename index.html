@@ -110,6 +110,28 @@
   .menu-check { color: #ececec; width: 18px; height: 18px; flex: 0 0 auto; }
   .menu-divider { height: 1px; background: #3a3a3a; margin: 5px 4px; }
   .menu-danger { color: #f08a84; font-size: 14.5px; }
+  .menu-row .menu-check { visibility: hidden; }
+  .menu-row.selected .menu-check { visibility: visible; }
+  #thinkingToggle {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px; min-height: 38px;
+    border-radius: 999px; font-size: 14.5px; color: #ececec; white-space: nowrap;
+  }
+  #thinkingToggle:hover { background: #2a2a2a; }
+  #thinkingToggle[hidden], #menuThinking[hidden] { display: none !important; }
+  .switch {
+    width: 36px; height: 20px; border-radius: 999px; background: #4a4a4a;
+    position: relative; flex: 0 0 auto; transition: background .15s;
+  }
+  .switch .knob {
+    position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    border-radius: 50%; background: #ececec; transition: left .15s, background .15s;
+  }
+  [aria-checked="true"] .switch { background: #ececec; }
+  [aria-checked="true"] .switch .knob { left: 18px; background: #171717; }
+  @media (max-width: 480px) {
+    #modelBtn { padding: 7px 6px; }
+    #thinkingToggle { padding: 7px 6px; gap: 6px; font-size: 14px; }
+  }
 
   #scroll { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; overscroll-behavior: contain; }
   #thread { max-width: 768px; margin: 0 auto; padding: 8px 16px 24px; }
@@ -333,9 +355,13 @@
       <button class="icon-btn" id="sidebarToggle" title="Toggle sidebar" aria-label="Toggle sidebar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg>
       </button>
-      <button id="modelBtn" aria-haspopup="menu" aria-expanded="false">
-        AI Chat
+      <button id="modelBtn" aria-haspopup="menu" aria-expanded="false" title="Choose model">
+        <span id="modelBtnLabel">Gemini</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button id="thinkingToggle" role="switch" aria-checked="true" title="Thinking" hidden>
+        <span>Thinking</span>
+        <span class="switch" aria-hidden="true"><span class="knob"></span></span>
       </button>
       <div class="header-spacer"></div>
       <button class="icon-btn" id="keyBtn" title="API key" aria-label="API key settings">
@@ -347,12 +373,25 @@
     </header>
 
     <div id="modelMenu" role="menu">
-      <button class="menu-row" id="menuModel">
+      <button class="menu-row selected" id="menuGemma" role="menuitemradio" aria-checked="true">
         <span class="grow">
-          <span class="menu-title">AI Chat</span><br>
-          <span class="menu-sub" id="menuModelSub">Ready to chat</span>
+          <span class="menu-title">Gemini</span><br>
+          <span class="menu-sub">Fast</span>
         </span>
         <svg class="menu-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </button>
+      <button class="menu-row" id="menuQwen" role="menuitemradio" aria-checked="false">
+        <span class="grow">
+          <span class="menu-title">Qwen</span><br>
+          <span class="menu-sub">Thinking</span>
+        </span>
+        <svg class="menu-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </button>
+      <button class="menu-row" id="menuThinking" role="switch" aria-checked="true" hidden>
+        <span class="grow">
+          <span class="menu-title">Thinking</span>
+        </span>
+        <span class="switch" aria-hidden="true"><span class="knob"></span></span>
       </button>
       <div class="menu-divider"></div>
       <button class="menu-row" id="menuClearAll">
@@ -436,9 +475,14 @@
 <script>
 (function () {
   "use strict";
-  var API_URL = "https://3000-agreticgdmnyajxkzikggct5rm.instabox.tech/v1/chat/completions";
   var API_BASE = "https://3000-agreticgdmnyajxkzikggct5rm.instabox.tech";
-  var MODEL = "gemma3:4b";
+  var API_URL = API_BASE + "/api/chat";
+  var MODELS = {
+    gemma: { label: "Gemini", id: "gemma3:4b" },
+    qwen: { label: "Qwen", id: "qwen3:4b" }
+  };
+  var selectedModel = "gemma";
+  var thinkingOn = true;
   var STORE_KEY = "gemma-chat-v1";
   var KEY_STORE = "gemma-chat-api-key";
   var SYSTEM_PROMPT = "You are a helpful AI assistant. Reply in the same language the user writes in (Bangla or English). Be clear, friendly and practical. Use markdown formatting when it helps readability.";
@@ -471,6 +515,11 @@
   var composerArea = document.getElementById("composerArea");
   var modelMenu = document.getElementById("modelMenu");
   var modelBtn = document.getElementById("modelBtn");
+  var modelBtnLabel = document.getElementById("modelBtnLabel");
+  var thinkingToggle = document.getElementById("thinkingToggle");
+  var menuGemma = document.getElementById("menuGemma");
+  var menuQwen = document.getElementById("menuQwen");
+  var menuThinking = document.getElementById("menuThinking");
   var searchWrap = document.getElementById("searchWrap");
   var searchInput = document.getElementById("searchInput");
   var scrollDownBtn = document.getElementById("scrollDownBtn");
@@ -510,10 +559,8 @@
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
   /* ---------- API key (visitor's browser only, never in page code) ---------- */
-  var EMBEDDED_API_KEY = "1d810208f3c2d5864def4b28c8d2d756";
   function getKey() {
-    try { var k = localStorage.getItem(KEY_STORE); if (k) return k.trim(); } catch (e) {}
-    return EMBEDDED_API_KEY;
+    try { return (localStorage.getItem(KEY_STORE) || "").trim(); } catch (e) { return ""; }
   }
   function openKeyGate() {
     var hasKey = !!getKey();
@@ -924,7 +971,26 @@
   }
 
   /* ---------- streaming ---------- */
-  function streamReply(chat, isRetry) {
+  function visibleContent(raw) {
+    // Thinking text must never show as the answer, even if a model wraps
+    // it in <think> tags inside the content instead of the thinking field.
+    var text = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
+    text = text.replace(/<think>[\s\S]*$/, "");
+    var partial = text.match(/<[^>]*$/);
+    if (partial && ("<think>".indexOf(partial[0]) === 0 || "</think>".indexOf(partial[0]) === 0)) {
+      text = text.slice(0, text.length - partial[0].length);
+    }
+    return text;
+  }
+  function streamReply(chat, isRetry, request) {
+    // Capture the picked model now so an auto-retry reuses the same one;
+    // a new pick applies from the next message.
+    if (!request) {
+      request = {
+        model: MODELS[selectedModel].id,
+        think: selectedModel === "qwen" && thinkingOn
+      };
+    }
     streaming = true; updateSendBtn();
     abortCtrl = ("AbortController" in window) ? new AbortController() : null;
     var retryTimer = null;
@@ -939,26 +1005,33 @@
     var thinking = document.createElement("div");
     thinking.className = "thinking";
     thinking.innerHTML = '<span class="pulse"></span>';
+    if (request.think) {
+      var thinkingLabel = document.createElement("span");
+      thinkingLabel.textContent = "Thinking…";
+      thinking.appendChild(thinkingLabel);
+    }
     wrap.appendChild(thinking);
     threadEl.appendChild(wrap);
     scrollToBottom(false);
 
     var history = chat.messages.slice(-20).map(function (m) {
+      var entry = { role: m.role, content: m.content || (m.image ? "Describe this picture." : "") };
       if (m.image) {
-        return { role: m.role, content: [
-          { type: "text", text: m.content || "Describe this picture." },
-          { type: "image_url", image_url: { url: m.image } }
-        ] };
+        // Native chat takes the picture as raw base64, without the data: prefix.
+        var comma = m.image.indexOf(",");
+        entry.images = [comma === -1 ? m.image : m.image.slice(comma + 1)];
       }
-      return { role: m.role, content: m.content };
+      return entry;
     });
     var payload = {
-      model: MODEL,
+      model: request.model,
       stream: true,
+      think: request.think,
       messages: [{ role: "system", content: SYSTEM_PROMPT }].concat(history)
     };
 
     var full = "";
+    var rawFull = "";
     var bodyEl = null;
     var rafPending = false;
     function paint() {
@@ -1016,42 +1089,58 @@
       if (!res.ok) { var httpErr = new Error("HTTP " + res.status); httpErr.status = res.status; throw httpErr; }
       if (!res.body || !res.body.getReader) {
         return res.text().then(function (t) {
-          try {
-            var j = JSON.parse(t);
-            full = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
-          } catch (e) {}
+          t.split("\n").forEach(function (line) {
+            line = line.trim();
+            if (!line) return;
+            try {
+              var j = JSON.parse(line);
+              if (j.message && j.message.content) rawFull += j.message.content;
+            } catch (e) {}
+          });
+          full = visibleContent(rawFull);
           finish(full ? null : "No reply from the server.");
         });
       }
       var reader = res.body.getReader();
       var decoder = new TextDecoder();
       var buffer = "";
+      function handleLine(line) {
+        line = line.trim();
+        if (!line) return;
+        var json;
+        try { json = JSON.parse(line); } catch (e) { return; }
+        if (json.error) throw new Error(json.error);
+        var message = json.message;
+        if (!message) return;
+        // message.thinking is dropped on purpose: the "Thinking…"
+        // indicator stays up until the first answer text arrives.
+        if (message.content) {
+          rawFull += message.content;
+          full = visibleContent(rawFull);
+          if (full.trim()) {
+            if (!bodyEl) {
+              wrap.innerHTML = "";
+              bodyEl = document.createElement("div");
+              bodyEl.className = "md";
+              wrap.appendChild(bodyEl);
+            }
+            schedulePaint();
+          }
+        }
+      }
       function pump() {
         return reader.read().then(function (result) {
-          if (result.done) { finish(null); return; }
+          if (result.done) {
+            buffer += decoder.decode();
+            handleLine(buffer);
+            buffer = "";
+            finish(null);
+            return;
+          }
           buffer += decoder.decode(result.value, { stream: true });
           var lines = buffer.split("\n");
           buffer = lines.pop();
-          lines.forEach(function (line) {
-            line = line.trim();
-            if (line.indexOf("data:") !== 0) return;
-            var data = line.slice(5).trim();
-            if (data === "[DONE]") return;
-            try {
-              var json = JSON.parse(data);
-              var delta = json.choices && json.choices[0] && json.choices[0].delta;
-              if (delta && delta.content) {
-                if (!bodyEl) {
-                  wrap.innerHTML = "";
-                  bodyEl = document.createElement("div");
-                  bodyEl.className = "md";
-                  wrap.appendChild(bodyEl);
-                }
-                full += delta.content;
-                schedulePaint();
-              }
-            } catch (e) {}
-          });
+          lines.forEach(handleLine);
           return pump();
         });
       }
@@ -1077,7 +1166,7 @@
         retryTimer = setTimeout(function () {
           retryTimer = null;
           wrap.remove();
-          streamReply(chat, true);
+          streamReply(chat, true, request);
         }, 4000);
         return;
       }
@@ -1144,10 +1233,33 @@
       modelBtn.setAttribute("aria-expanded", "false");
     }
   });
-  document.getElementById("menuModel").addEventListener("click", function () {
+  function renderModelUI() {
+    modelBtnLabel.textContent = MODELS[selectedModel].label;
+    menuGemma.classList.toggle("selected", selectedModel === "gemma");
+    menuGemma.setAttribute("aria-checked", selectedModel === "gemma" ? "true" : "false");
+    menuQwen.classList.toggle("selected", selectedModel === "qwen");
+    menuQwen.setAttribute("aria-checked", selectedModel === "qwen" ? "true" : "false");
+    // Only Qwen can think, so the switch exists only while it is picked.
+    var showThinking = selectedModel === "qwen";
+    thinkingToggle.hidden = !showThinking;
+    menuThinking.hidden = !showThinking;
+    thinkingToggle.setAttribute("aria-checked", thinkingOn ? "true" : "false");
+    menuThinking.setAttribute("aria-checked", thinkingOn ? "true" : "false");
+  }
+  function pickModel(key) {
+    selectedModel = key;
+    renderModelUI();
     modelMenu.classList.remove("open");
-    toast("AI Chat");
-  });
+    modelBtn.setAttribute("aria-expanded", "false");
+  }
+  menuGemma.addEventListener("click", function () { pickModel("gemma"); });
+  menuQwen.addEventListener("click", function () { pickModel("qwen"); });
+  function toggleThinking() {
+    thinkingOn = !thinkingOn;
+    renderModelUI();
+  }
+  thinkingToggle.addEventListener("click", toggleThinking);
+  menuThinking.addEventListener("click", toggleThinking);
   document.getElementById("menuClearAll").addEventListener("click", function () {
     modelMenu.classList.remove("open");
     if (!chats.length) { toast("No chats to delete"); return; }
@@ -1307,6 +1419,7 @@
 
   /* ---------- init ---------- */
   load();
+  renderModelUI();
   renderSidebar();
   renderThread();
   updateSendBtn();
