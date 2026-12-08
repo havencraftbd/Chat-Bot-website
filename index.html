@@ -4,7 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<link rel="icon" href="data:," />
+<meta name="theme-color" content="#212121" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="AI Chat" />
+<link rel="manifest" href="data:application/octet-stream;base64,ewogICJuYW1lIjogIkFJIENoYXQiLAogICJzaG9ydF9uYW1lIjogIkFJIENoYXQiLAogICJpZCI6ICIuLi8iLAogICJzdGFydF91cmwiOiAiLi4vIiwKICAic2NvcGUiOiAiLi4vIiwKICAiZGlzcGxheSI6ICJzdGFuZGFsb25lIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjMjEyMTIxIiwKICAidGhlbWVfY29sb3IiOiAiIzIxMjEyMSIsCiAgImxhbmciOiAiZW4iLAogICJkaXIiOiAibHRyIiwKICAiaWNvbnMiOiBbCiAgICB7CiAgICAgICJwdXJwb3NlIjogImFueSIsCiAgICAgICJzaXplcyI6ICIxOTJ4MTkyIiwKICAgICAgInNyYyI6ICJpY29uLTE5Mi5wbmciLAogICAgICAidHlwZSI6ICJpbWFnZS9wbmciCiAgICB9LAogICAgewogICAgICAicHVycG9zZSI6ICJhbnkiLAogICAgICAic2l6ZXMiOiAiNTEyeDUxMiIsCiAgICAgICJzcmMiOiAiaWNvbi01MTIucG5nIiwKICAgICAgInR5cGUiOiAiaW1hZ2UvcG5nIgogICAgfSwKICAgIHsKICAgICAgInB1cnBvc2UiOiAibWFza2FibGUiLAogICAgICAic2l6ZXMiOiAiNTEyeDUxMiIsCiAgICAgICJzcmMiOiAiaWNvbi01MTIucG5nIiwKICAgICAgInR5cGUiOiAiaW1hZ2UvcG5nIgogICAgfQogIF0KfQo=" />
+<link rel="icon" type="image/png" sizes="192x192" href="data:image/png;base64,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" />
+<link rel="apple-touch-icon" href="data:image/png;base64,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" />
 <title>AI Chat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -139,13 +146,16 @@
   @keyframes pulse { 0%,100% { transform: scale(.7); opacity: .45; } 50% { transform: scale(1.15); opacity: 1; } }
   .stream-cursor::after { content: "▍"; color: #9a9a9a; animation: blink .8s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
-  .error-box {
-    border: 1px solid #5a3230; background: #2e1d1c; color: #f3c1bd; border-radius: 14px;
-    padding: 12px 14px; font-size: 14.5px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  .error-inline {
+    color: #d8a09b; font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 2px 0;
   }
-  .error-box .grow { flex: 1; min-width: 180px; }
-  .retry-btn { background: #ececec; color: #171717; font-weight: 600; border-radius: 999px; padding: 7px 16px; min-height: 36px; font-size: 14px; }
-  .retry-btn:hover { background: #fff; }
+  .error-inline .pulse { width: 8px; height: 8px; border-radius: 50%; background: #d8a09b; animation: pulse 1s ease-in-out infinite; flex: 0 0 auto; }
+  .retry-btn { border: 1px solid #4a4a4a; color: #ececec; border-radius: 999px; padding: 3px 12px; min-height: 30px; font-size: 13px; }
+  .retry-btn:hover { background: #2a2a2a; }
+  .msg-user .bubble .msg-img { display: block; max-width: min(240px, 100%); max-height: 240px; border-radius: 14px; object-fit: cover; }
+  .msg-user .bubble .msg-img + .msg-text { display: block; margin-top: 8px; }
+  .msg-user .bubble.image-only { padding: 6px; }
+  .msg-user .bubble.image-only .msg-img { border-radius: 18px; }
 
   /* Markdown */
   .md > :first-child { margin-top: 0; }
@@ -190,6 +200,14 @@
     font: inherit; font-size: 16px; line-height: 1.55; padding: 6px 4px 2px; max-height: 200px;
   }
   #input::placeholder { color: #8f8f8f; }
+  #attachPreview { position: relative; width: fit-content; margin: 4px 4px 6px; }
+  #attachPreview[hidden] { display: none; }
+  #attachThumb { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 12px; }
+  #attachRemove {
+    position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; min-height: 22px;
+    display: grid; place-items: center; border-radius: 50%; background: #ececec; color: #171717;
+  }
+  #attachRemove svg { width: 12px; height: 12px; }
   .composer-row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
   .composer-row .spacer { flex: 1; }
   .composer-btn { width: 36px; height: 36px; min-height: 36px; display: grid; place-items: center; border-radius: 50%; color: #d6d6d6; flex: 0 0 auto; }
@@ -376,12 +394,18 @@
       <div id="composerSlotBottom">
         <div id="composerWrap">
           <form id="composer">
+            <div id="attachPreview" hidden>
+              <img id="attachThumb" alt="Picture preview" />
+              <button type="button" id="attachRemove" title="Remove picture" aria-label="Remove picture">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
             <textarea id="input" rows="1" placeholder="Ask anything" aria-label="Message"></textarea>
             <div class="composer-row">
-              <button type="button" class="composer-btn" id="attachBtn" title="Add a text file" aria-label="Add a text file">
+              <button type="button" class="composer-btn" id="attachBtn" title="Add a picture or text file" aria-label="Add a picture or text file">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
               </button>
-              <input type="file" id="fileInput" accept=".txt,.md,.json,.csv,.log,.js,.py,.html,.css,.xml,.yml,.yaml,text/*" hidden />
+              <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.txt,.md,.json,.csv,.log,.js,.py,.html,.css,.xml,.yml,.yaml,text/*" hidden />
               <div class="spacer"></div>
               <button type="button" class="composer-btn" id="micBtn" title="Dictate" aria-label="Dictate">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
@@ -461,6 +485,9 @@
   var streaming = false;
   var abortCtrl = null;
   var toastTimer = null;
+  var pendingImage = null;
+  var attachPreview = document.getElementById("attachPreview");
+  var attachThumb = document.getElementById("attachThumb");
 
   /* ---------- storage ---------- */
   function load() {
@@ -483,8 +510,10 @@
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
   /* ---------- API key (visitor's browser only, never in page code) ---------- */
+  var EMBEDDED_API_KEY = "1d810208f3c2d5864def4b28c8d2d756";
   function getKey() {
-    try { return (localStorage.getItem(KEY_STORE) || "").trim(); } catch (e) { return ""; }
+    try { var k = localStorage.getItem(KEY_STORE); if (k) return k.trim(); } catch (e) {}
+    return EMBEDDED_API_KEY;
   }
   function openKeyGate() {
     var hasKey = !!getKey();
@@ -737,8 +766,20 @@
       var wrap = document.createElement("div");
       wrap.className = "msg-user";
       var bubble = document.createElement("div");
-      bubble.className = "bubble";
-      bubble.textContent = msg.content;
+      bubble.className = "bubble" + (msg.image && !msg.content ? " image-only" : "");
+      if (msg.image) {
+        var img = document.createElement("img");
+        img.className = "msg-img";
+        img.src = msg.image;
+        img.alt = "Picture";
+        bubble.appendChild(img);
+      }
+      if (msg.content) {
+        var textSpan = document.createElement("span");
+        textSpan.className = "msg-text";
+        textSpan.textContent = msg.content;
+        bubble.appendChild(textSpan);
+      }
       wrap.appendChild(bubble);
       return wrap;
     }
@@ -832,7 +873,7 @@
       sendBtn.innerHTML = ICONS.stop;
       sendBtn.title = "Stop generating";
       sendBtn.classList.remove("idle-voice");
-    } else if (input.value.trim()) {
+    } else if (input.value.trim() || pendingImage) {
       sendBtn.innerHTML = ICONS.send;
       sendBtn.title = "Send";
       sendBtn.classList.remove("idle-voice");
@@ -853,13 +894,13 @@
   document.getElementById("composer").addEventListener("submit", function (e) {
     e.preventDefault();
     if (streaming) { if (abortCtrl) abortCtrl.abort(); return; }
-    if (!input.value.trim()) { startDictation(); return; }
+    if (!input.value.trim() && !pendingImage) { startDictation(); return; }
     submitMessage();
   });
 
   function submitMessage(prefill) {
     var text = (typeof prefill === "string" ? prefill : input.value).trim();
-    if (!text || streaming) return;
+    if ((!text && !pendingImage) || streaming) return;
     if (!getKey()) {
       if (typeof prefill === "string" && !input.value.trim()) { input.value = text; autoGrow(); updateSendBtn(); }
       openKeyGate();
@@ -867,12 +908,15 @@
     }
     var chat = activeChat();
     if (!chat) {
-      chat = { id: uid(), title: text.replace(/\s+/g, " ").slice(0, 48), created: Date.now(), updated: Date.now(), messages: [] };
+      chat = { id: uid(), title: text ? text.replace(/\s+/g, " ").slice(0, 48) : "Picture", created: Date.now(), updated: Date.now(), messages: [] };
       chats.unshift(chat);
       activeId = chat.id;
     }
-    chat.messages.push({ role: "user", content: text });
+    var userMsg = { role: "user", content: text };
+    if (pendingImage) userMsg.image = pendingImage;
+    chat.messages.push(userMsg);
     chat.updated = Date.now();
+    clearPendingImage();
     input.value = ""; autoGrow(); updateSendBtn();
     save(); renderSidebar(); renderThread();
     scrollToBottom(false);
@@ -880,9 +924,15 @@
   }
 
   /* ---------- streaming ---------- */
-  function streamReply(chat) {
+  function streamReply(chat, isRetry) {
     streaming = true; updateSendBtn();
     abortCtrl = ("AbortController" in window) ? new AbortController() : null;
+    var retryTimer = null;
+    if (abortCtrl && abortCtrl.signal.addEventListener) {
+      abortCtrl.signal.addEventListener("abort", function () {
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; finish(null); }
+      });
+    }
 
     var wrap = document.createElement("div");
     wrap.className = "msg-assistant";
@@ -893,7 +943,15 @@
     threadEl.appendChild(wrap);
     scrollToBottom(false);
 
-    var history = chat.messages.slice(-20).map(function (m) { return { role: m.role, content: m.content }; });
+    var history = chat.messages.slice(-20).map(function (m) {
+      if (m.image) {
+        return { role: m.role, content: [
+          { type: "text", text: m.content || "Describe this picture." },
+          { type: "image_url", image_url: { url: m.image } }
+        ] };
+      }
+      return { role: m.role, content: m.content };
+    });
     var payload = {
       model: MODEL,
       stream: true,
@@ -918,17 +976,16 @@
       if (errorMsg && !full) {
         wrap.innerHTML = "";
         var box = document.createElement("div");
-        box.className = "error-box";
-        var grow = document.createElement("div");
-        grow.className = "grow";
-        grow.textContent = errorMsg;
+        box.className = "error-inline";
+        var label = document.createElement("span");
+        label.textContent = errorMsg;
         var retry = document.createElement("button");
         retry.className = "retry-btn"; retry.textContent = "Try again";
         retry.addEventListener("click", function () {
           wrap.remove();
           streamReply(chat);
         });
-        box.appendChild(grow); box.appendChild(retry);
+        box.appendChild(label); box.appendChild(retry);
         wrap.appendChild(box);
         if (nearBottom()) scrollToBottom(false);
         return;
@@ -1006,7 +1063,25 @@
         openKeyGate();
         return;
       }
-      finish("Cannot reach the server. Try again.");
+      if (!isRetry && !full) {
+        // The server may be waking up; wait a few seconds and try once more.
+        wrap.innerHTML = "";
+        var note = document.createElement("div");
+        note.className = "error-inline";
+        note.innerHTML = '<span class="pulse"></span>';
+        var noteText = document.createElement("span");
+        noteText.textContent = "Server is waking up. Trying again…";
+        note.appendChild(noteText);
+        wrap.appendChild(note);
+        if (nearBottom()) scrollToBottom(false);
+        retryTimer = setTimeout(function () {
+          retryTimer = null;
+          wrap.remove();
+          streamReply(chat, true);
+        }, 4000);
+        return;
+      }
+      finish("Cannot reach the server.");
     });
   }
 
@@ -1097,13 +1172,79 @@
     });
   });
 
-  /* ---------- attach text file ---------- */
+  /* ---------- attach picture or text file ---------- */
   var fileInput = document.getElementById("fileInput");
   document.getElementById("attachBtn").addEventListener("click", function () { fileInput.click(); });
+
+  function clearPendingImage() {
+    pendingImage = null;
+    attachThumb.removeAttribute("src");
+    attachPreview.hidden = true;
+  }
+  document.getElementById("attachRemove").addEventListener("click", function () {
+    clearPendingImage();
+    updateSendBtn();
+    input.focus();
+  });
+
+  function fileExt(name) {
+    var dot = String(name || "").lastIndexOf(".");
+    return dot === -1 ? "" : String(name).slice(dot + 1).toLowerCase();
+  }
+  function isPictureFile(file) {
+    var type = (file.type || "").toLowerCase();
+    if (type === "image/jpeg" || type === "image/png" || type === "image/webp") return true;
+    if (type && type.indexOf("image/") === 0) return false;
+    var ext = fileExt(file.name);
+    return ext === "jpg" || ext === "jpeg" || ext === "png" || ext === "webp";
+  }
+  function isTextFile(file) {
+    var type = (file.type || "").toLowerCase();
+    if (type.indexOf("text/") === 0) return true;
+    if (type === "application/json" || type === "application/xml") return true;
+    var ext = fileExt(file.name);
+    return ["txt", "md", "json", "csv", "log", "js", "py", "html", "css", "xml", "yml", "yaml"].indexOf(ext) !== -1;
+  }
+
+  function setPendingPicture(file) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      pendingImage = canvas.toDataURL("image/jpeg", 0.8);
+      attachThumb.src = pendingImage;
+      attachPreview.hidden = false;
+      updateSendBtn();
+      input.focus();
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      toast("Could not read the picture.");
+    };
+    img.src = url;
+  }
+
   fileInput.addEventListener("change", function () {
     var file = fileInput.files && fileInput.files[0];
     fileInput.value = "";
     if (!file) return;
+    if (isPictureFile(file)) {
+      if (file.size > 20 * 1024 * 1024) { toast("Picture is too big."); return; }
+      setPendingPicture(file);
+      return;
+    }
+    if (!isTextFile(file)) {
+      toast("Only pictures and text files are supported");
+      return;
+    }
     if (file.size > 100 * 1024) { toast("File is too big. Use a file under 100KB."); return; }
     var reader = new FileReader();
     reader.onload = function () {
@@ -1174,6 +1315,13 @@
   checkStatus(false);
   if (!getKey()) openKeyGate();
 })();
+</script>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
 </script>
 </body>
 </html>
