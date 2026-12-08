@@ -413,7 +413,10 @@
   var MODEL_ID = "gemma3:4b";
   var STORE_KEY = "gemma-chat-v1";
   var KEY_STORE = "gemma-chat-api-key";
-  var SYSTEM_PROMPT = "You are a helpful AI assistant. Reply in the same language the user writes in (Bangla or English). Be clear, friendly and practical. Use markdown formatting when it helps readability.";
+  // No system message here on purpose: the proxy injects the server-side
+  // instructions — the AI's name, identity and rules — into every request.
+  // Sending our own system message from the page overrides that prompt,
+  // and the model then falls back to calling itself Gemini / made by Google.
 
   var ICONS = {
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
@@ -957,7 +960,8 @@
     var payload = {
       model: MODEL_ID,
       stream: true,
-      messages: [{ role: "system", content: SYSTEM_PROMPT }].concat(history)
+      // History only — the proxy adds the system prompt server-side.
+      messages: history
     };
 
     var full = "";
