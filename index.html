@@ -108,8 +108,6 @@
   .menu-title { font-size: 14.5px; line-height: 1.35; }
   .menu-sub { font-size: 12.5px; color: #9a9a9a; line-height: 1.35; }
   .menu-check { color: #ececec; width: 18px; height: 18px; flex: 0 0 auto; }
-  .menu-divider { height: 1px; background: #3a3a3a; margin: 5px 4px; }
-  .menu-danger { color: #f08a84; font-size: 14.5px; }
   .menu-row .menu-check { visibility: hidden; }
   .menu-row.selected .menu-check { visibility: visible; }
   #thinkingToggle {
@@ -165,6 +163,23 @@
   .msg-actions .mini-btn.toggled { color: #fff; background: #333; }
   .thinking { display: flex; align-items: center; gap: 8px; color: #9a9a9a; padding: 6px 0; font-size: 15px; }
   .thinking .pulse { width: 10px; height: 10px; border-radius: 50%; background: #ececec; animation: pulse 1s ease-in-out infinite; }
+  .thinking.think-status { font-size: 13.5px; line-height: 1.4; padding: 2px 0 6px; white-space: nowrap; }
+  .thinking.think-status .pulse { width: 8px; height: 8px; flex: 0 0 auto; }
+  .think-line { margin: 2px 0 8px; }
+  .think-toggle {
+    display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px;
+    color: #9a9a9a; font-size: 13.5px; line-height: 1.4; padding: 2px 0; text-align: left;
+  }
+  .think-toggle:hover { color: #c9c9c9; }
+  .think-toggle .think-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .think-toggle svg { width: 14px; height: 14px; flex: 0 0 auto; transition: transform .15s; }
+  .think-line.open .think-toggle svg { transform: rotate(180deg); }
+  .think-panel {
+    color: #9a9a9a; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+    background: #2a2a2a; border-radius: 12px; padding: 10px 12px; margin: 2px 0 10px;
+    max-height: 240px; overflow-y: auto;
+  }
+  .think-panel[hidden] { display: none; }
   @keyframes pulse { 0%,100% { transform: scale(.7); opacity: .45; } 50% { transform: scale(1.15); opacity: 1; } }
   .wait-status { display: flex; align-items: center; gap: 9px; color: #9a9a9a; padding: 6px 0; font-size: 15px; }
   .wait-status .spinner {
@@ -365,7 +380,7 @@
         <span id="modelBtnLabel">Gemini</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
       </button>
-      <button id="thinkingToggle" role="switch" aria-checked="true" title="Thinking" hidden>
+      <button id="thinkingToggle" role="switch" aria-checked="false" title="Thinking" hidden>
         <span>Thinking</span>
         <span class="switch" aria-hidden="true"><span class="knob"></span></span>
       </button>
@@ -393,15 +408,11 @@
         </span>
         <svg class="menu-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
       </button>
-      <button class="menu-row" id="menuThinking" role="switch" aria-checked="true" hidden>
+      <button class="menu-row" id="menuThinking" role="switch" aria-checked="false" hidden>
         <span class="grow">
           <span class="menu-title">Thinking</span>
         </span>
         <span class="switch" aria-hidden="true"><span class="knob"></span></span>
-      </button>
-      <div class="menu-divider"></div>
-      <button class="menu-row" id="menuClearAll">
-        <span class="grow"><span class="menu-danger">Delete all chats</span></span>
       </button>
     </div>
 
@@ -488,7 +499,7 @@
     qwen: { label: "Qwen", id: "qwen3:4b" }
   };
   var selectedModel = "gemma";
-  var thinkingOn = true;
+  var thinkingOn = false;
   var STORE_KEY = "gemma-chat-v1";
   var KEY_STORE = "gemma-chat-api-key";
   var SYSTEM_PROMPT = "You are a helpful AI assistant. Reply in the same language the user writes in (Bangla or English). Be clear, friendly and practical. Use markdown formatting when it helps readability.";
@@ -838,9 +849,12 @@
     }
     var wrapA = document.createElement("div");
     wrapA.className = "msg-assistant";
+    if (msg.thinking && String(msg.thinking).trim()) {
+      wrapA.appendChild(buildThinkSummary(String(msg.thinking).trim()));
+    }
     var body = document.createElement("div");
     body.className = "md";
-    body.innerHTML = renderMarkdown(msg.content);
+    body.innerHTML = renderMarkdown(cleanAssistantText(msg.content));
     wrapA.appendChild(body);
     wrapA.appendChild(buildActions(msg, idx, chat));
     return wrapA;
@@ -852,7 +866,7 @@
     copyBtn.className = "mini-btn"; copyBtn.title = "Copy"; copyBtn.setAttribute("aria-label", "Copy response");
     copyBtn.innerHTML = ICONS.copy;
     copyBtn.addEventListener("click", function () {
-      copyText(msg.content).then(function () {
+      copyText(cleanAssistantText(msg.content)).then(function () {
         copyBtn.innerHTML = ICONS.check;
         setTimeout(function () { copyBtn.innerHTML = ICONS.copy; }, 1500);
       });
@@ -977,16 +991,149 @@
   }
 
   /* ---------- streaming ---------- */
-  function visibleContent(raw) {
-    // Thinking text must never show as the answer, even if a model wraps
-    // it in <think> tags inside the content instead of the thinking field.
-    var text = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
-    text = text.replace(/<think>[\s\S]*$/, "");
-    var partial = text.match(/<[^>]*$/);
-    if (partial && ("<think>".indexOf(partial[0]) === 0 || "</think>".indexOf(partial[0]) === 0)) {
-      text = text.slice(0, text.length - partial[0].length);
+  function visibleContent(raw, options) {
+    // Thinking text must never show in the chat. The server normally
+    // sends it in a separate thinking field (which is ignored), but it
+    // can also leak into the content: wrapped in <think>...</think>, or
+    // with no opening tag at all and only a stray </think> at the end,
+    // because Qwen starts its reply inside a think block. So for Qwen,
+    // everything up to the first </think> is held back and dropped,
+    // and only the answer after it is shown. If no closing tag ever
+    // arrives, the held text was the answer itself and is released
+    // when the reply finishes (options.final), never before.
+    options = options || {};
+    var text = String(raw || "");
+    var lower = text.toLowerCase();
+    var final = !!options.final;
+    var inThink = !!options.qwen && !options.separated;
+    var implicitThink = inThink;
+    var out = "";
+    var i = 0;
+
+    function holdPartialTail(segment) {
+      // A chunk can end in the middle of a tag ("<thi"); hold that
+      // fragment back until the next chunk completes it.
+      var tags = ["<think>", "</think>"];
+      var max = Math.min(segment.length, 8);
+      for (var len = max; len >= 1; len--) {
+        var suffix = segment.slice(segment.length - len).toLowerCase();
+        for (var t = 0; t < tags.length; t++) {
+          if (suffix.length < tags[t].length && tags[t].indexOf(suffix) === 0) {
+            if (!final) return segment.slice(0, segment.length - len);
+            // A lone "<" can be real text; a longer fragment is a
+            // cut-off tag and is dropped.
+            return segment.slice(0, segment.length - len) + (len === 1 ? suffix : "");
+          }
+        }
+      }
+      return segment;
     }
-    return text;
+
+    while (i < text.length) {
+      if (inThink) {
+        var close = lower.indexOf("</think>", i);
+        if (close === -1) {
+          if (final && implicitThink) {
+            var held = text.slice(i);
+            // Held text ending in a cut-off closing tag was thinking
+            // that never finished; drop it instead of showing it.
+            var trimmed = held.replace(/\s+$/, "");
+            var tail = trimmed.slice(-8).toLowerCase();
+            var isPartialClose = false;
+            for (var len = Math.min(tail.length, 8); len >= 3; len--) {
+              var suffix = tail.slice(tail.length - len);
+              if (suffix.length < 8 && "</think>".indexOf(suffix) === 0) { isPartialClose = true; break; }
+            }
+            if (!isPartialClose) {
+              out += visibleContent(held, { qwen: false, separated: true, final: true });
+            }
+          }
+          return out;
+        }
+        i = close + 8;
+        inThink = false;
+        implicitThink = false;
+        continue;
+      }
+      var open = lower.indexOf("<think>", i);
+      var stray = lower.indexOf("</think>", i);
+      if (open === -1 && stray === -1) {
+        out += holdPartialTail(text.slice(i));
+        break;
+      }
+      if (stray !== -1 && (open === -1 || stray < open)) {
+        // Stray closing tag outside a think block: drop the tag.
+        out += text.slice(i, stray);
+        i = stray + 8;
+        continue;
+      }
+      out += text.slice(i, open);
+      i = open + 7;
+      inThink = true;
+      implicitThink = false;
+    }
+    return out;
+  }
+  function cleanAssistantText(text) {
+    // Same rule for replies already saved in history, so thinking
+    // text saved by an older version never shows again either.
+    return visibleContent(text, { qwen: true, separated: false, final: true });
+  }
+  function extractThinkingText(raw) {
+    // The thinking part of a reply where it leaked into the content:
+    // inside <think>...</think>, or before a lone </think> at the
+    // start. Text with no closing tag was the answer itself, so it
+    // is not thinking and is left out.
+    var text = String(raw || "");
+    var lower = text.toLowerCase();
+    var parts = [];
+    var i = 0;
+    var inThink = true;
+    var implicitThink = true;
+    while (i < text.length) {
+      if (inThink) {
+        var close = lower.indexOf("</think>", i);
+        if (close === -1) {
+          if (!implicitThink) parts.push(text.slice(i));
+          break;
+        }
+        parts.push(text.slice(i, close).replace(/<think>/gi, ""));
+        i = close + 8;
+        inThink = false;
+        implicitThink = false;
+        continue;
+      }
+      var open = lower.indexOf("<think>", i);
+      if (open === -1) break;
+      i = open + 7;
+      inThink = true;
+      implicitThink = false;
+    }
+    return parts.join("\n\n");
+  }
+  function buildThinkSummary(thinkingText) {
+    // One small grey line above the answer. The full thinking text
+    // stays hidden until the line is tapped; it never opens itself.
+    var line = document.createElement("div");
+    line.className = "think-line";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "think-toggle";
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = '<span class="think-label">Thought about your question</span>' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    var panel = document.createElement("div");
+    panel.className = "think-panel";
+    panel.hidden = true;
+    panel.textContent = thinkingText;
+    btn.addEventListener("click", function () {
+      var open = line.classList.toggle("open");
+      panel.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    line.appendChild(btn);
+    line.appendChild(panel);
+    return line;
   }
   function wakeServer() {
     // Any hit on the proxy address starts the machine, even though this
@@ -1001,7 +1148,10 @@
     if (!request) {
       request = {
         model: MODELS[selectedModel].id,
-        think: selectedModel === "qwen" && thinkingOn
+        qwen: selectedModel === "qwen",
+        // Always a real true/false: Qwen thinks by default when the
+        // think field is missing, so "off" must be sent explicitly.
+        think: selectedModel === "qwen" && thinkingOn === true
       };
     }
     wakeServer();
@@ -1016,7 +1166,7 @@
       waitingShown = false;
       wrap.innerHTML = "";
       var thinking = document.createElement("div");
-      thinking.className = "thinking";
+      thinking.className = "thinking" + (request.think ? " think-status" : "");
       thinking.innerHTML = '<span class="pulse"></span>';
       if (request.think) {
         var thinkingLabel = document.createElement("span");
@@ -1043,7 +1193,8 @@
     scrollToBottom(false);
 
     var history = chat.messages.slice(-20).map(function (m) {
-      var entry = { role: m.role, content: m.content || (m.image ? "Describe this picture." : "") };
+      var content = m.role === "assistant" ? cleanAssistantText(m.content) : m.content;
+      var entry = { role: m.role, content: content || (m.image ? "Describe this picture." : "") };
       if (m.image) {
         // Native chat takes the picture as raw base64, without the data: prefix.
         var comma = m.image.indexOf(",");
@@ -1054,12 +1205,31 @@
     var payload = {
       model: request.model,
       stream: true,
-      think: request.think,
+      // Sent on every request, true or false, never omitted.
+      think: request.think === true,
       messages: [{ role: "system", content: SYSTEM_PROMPT }].concat(history)
     };
 
     var full = "";
     var rawFull = "";
+    var separatedThinking = false;
+    var separatedThinkText = "";
+    var thinkPanelEl = null;
+    function currentThinking() {
+      // Kept aside for the small summary line only; it is never put
+      // in the answer. The separate field wins when the server
+      // sends one, otherwise the part stripped from the content.
+      if (!request.think) return "";
+      if (separatedThinkText.trim()) return separatedThinkText;
+      return extractThinkingText(rawFull);
+    }
+    function currentVisible(final) {
+      return visibleContent(rawFull, {
+        qwen: !!request.qwen || request.model === MODELS.qwen.id,
+        separated: separatedThinking,
+        final: !!final
+      });
+    }
     var bodyEl = null;
     var rafPending = false;
     var finished = false;
@@ -1090,9 +1260,15 @@
     function schedulePaint() {
       if (!rafPending) { rafPending = true; requestAnimationFrame(paint); }
     }
-    function finish(errorMsg) {
+    function finish(errorMsg, completed) {
       if (finished) return;
       finished = true;
+      if (completed) {
+        // The reply is done, so held-back text with no think block
+        // around it was the answer and can now be shown.
+        full = currentVisible(true);
+        if (!full.trim()) full = "";
+      }
       if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
       if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null; }
       streaming = false; abortCtrl = null; updateSendBtn();
@@ -1115,10 +1291,18 @@
       }
       if (full) {
         var msg = { role: "assistant", content: full };
+        var thinkText = currentThinking().trim();
+        if (thinkText) msg.thinking = thinkText;
         chat.messages.push(msg);
         chat.updated = Date.now();
         save(); renderSidebar();
+        var thinkWasOpen = !!wrap.querySelector(".think-line.open");
         wrap.innerHTML = "";
+        if (thinkText) {
+          var summary = buildThinkSummary(thinkText);
+          if (thinkWasOpen) summary.querySelector(".think-toggle").click();
+          wrap.appendChild(summary);
+        }
         var body = document.createElement("div");
         body.className = "md";
         body.innerHTML = renderMarkdown(full);
@@ -1168,11 +1352,12 @@
               if (!line) return;
               try {
                 var j = JSON.parse(line);
+                if (j.message && j.message.thinking) { separatedThinking = true; separatedThinkText += j.message.thinking; }
                 if (j.message && j.message.content) rawFull += j.message.content;
               } catch (e) {}
             });
-            full = visibleContent(rawFull);
-            finish(full ? null : "No reply from the server.");
+            full = currentVisible(false);
+            finish("No reply from the server.", true);
           });
         }
         var reader = res.body.getReader();
@@ -1186,14 +1371,26 @@
           if (json.error) throw new Error(json.error);
           var message = json.message;
           if (!message) return;
-          // message.thinking is dropped on purpose: the "Thinking…"
-          // indicator stays up until the first answer text arrives.
-          if (message.content) {
-            rawFull += message.content;
-            full = visibleContent(rawFull);
+          // message.thinking never goes in the answer: the small
+          // "Thinking…" line stays up until the first answer text
+          // arrives, then becomes the one-line summary. Seeing the
+          // separate field also proves the server keeps thinking
+          // apart from the answer, so the answer can stream.
+          var changed = false;
+          if (message.thinking) { separatedThinking = true; separatedThinkText += message.thinking; changed = true; }
+          if (message.content) { rawFull += message.content; changed = true; }
+          if (changed) {
+            full = currentVisible(false);
+            if (thinkPanelEl) thinkPanelEl.textContent = currentThinking().trim();
             if (full.trim()) {
               if (!bodyEl) {
                 wrap.innerHTML = "";
+                var thinkTextNow = currentThinking().trim();
+                if (thinkTextNow) {
+                  var summaryEl = buildThinkSummary(thinkTextNow);
+                  thinkPanelEl = summaryEl.querySelector(".think-panel");
+                  wrap.appendChild(summaryEl);
+                }
                 bodyEl = document.createElement("div");
                 bodyEl.className = "md";
                 wrap.appendChild(bodyEl);
@@ -1208,7 +1405,7 @@
               buffer += decoder.decode();
               handleLine(buffer);
               buffer = "";
-              finish(null);
+              finish(null, true);
               return;
             }
             buffer += decoder.decode(result.value, { stream: true });
@@ -1240,6 +1437,10 @@
           delay = Math.min(delay, Math.max(0, deadline - Date.now()));
           retryTimer = setTimeout(function () {
             retryTimer = null;
+            // Start clean, so held-back text from the failed attempt
+            // cannot mix into the next one.
+            rawFull = ""; full = ""; bodyEl = null; separatedThinking = false;
+            separatedThinkText = ""; thinkPanelEl = null;
             attempt();
           }, delay);
           return;
@@ -1324,7 +1525,9 @@
   }
   function pickModel(key) {
     selectedModel = key;
-    if (key === "qwen") thinkingOn = true;
+    // Thinking starts off every time Qwen is picked; the user can
+    // turn it on with the switch.
+    if (key === "qwen") thinkingOn = false;
     renderModelUI();
     modelMenu.classList.remove("open");
     modelBtn.setAttribute("aria-expanded", "false");
@@ -1337,13 +1540,6 @@
   }
   thinkingToggle.addEventListener("click", toggleThinking);
   menuThinking.addEventListener("click", toggleThinking);
-  document.getElementById("menuClearAll").addEventListener("click", function () {
-    modelMenu.classList.remove("open");
-    if (!chats.length) { toast("No chats to delete"); return; }
-    chats = []; activeId = null;
-    save(); renderSidebar(); renderThread();
-    toast("All chats deleted");
-  });
 
   /* ---------- suggestions ---------- */
   document.getElementById("suggestions").addEventListener("click", function (e) {
