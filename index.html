@@ -258,6 +258,8 @@
   .key-btn.primary:hover { background: #fff; }
   .key-btn.ghost { color: #d6d6d6; }
   .key-btn.ghost:hover { background: #353535; }
+  .key-btn.later { color: #ececec; border: 1px solid #555; }
+  .key-btn.later:hover { background: #353535; }
   .key-btn.danger { color: #f08a84; }
   .key-btn.danger:hover { background: #3a2725; }
 
@@ -399,6 +401,7 @@
       <button type="button" class="key-btn danger" id="keyClear" hidden>Delete</button>
       <div class="spacer"></div>
       <button type="button" class="key-btn ghost" id="keyCancel" hidden>Cancel</button>
+      <button type="button" class="key-btn later" id="keyLater">পরে দেবো</button>
       <button type="submit" class="key-btn primary">Save</button>
     </div>
   </form>
@@ -450,6 +453,7 @@
   var keyInput = document.getElementById("keyInput");
   var keyClearBtn = document.getElementById("keyClear");
   var keyCancelBtn = document.getElementById("keyCancel");
+  var keyLaterBtn = document.getElementById("keyLater");
 
   var chats = [];
   var activeId = null;
@@ -490,6 +494,7 @@
     keyInput.placeholder = hasKey ? "Enter a new API key" : "Enter your API key";
     keyClearBtn.hidden = !hasKey;
     keyCancelBtn.hidden = !hasKey;
+    keyLaterBtn.hidden = hasKey;
     keyOverlay.classList.add("open");
     setTimeout(function () { keyInput.focus(); }, 50);
   }
@@ -505,14 +510,18 @@
     input.focus();
   });
   keyCancelBtn.addEventListener("click", closeKeyGate);
+  keyLaterBtn.addEventListener("click", closeKeyGate);
   keyClearBtn.addEventListener("click", function () {
     try { localStorage.removeItem(KEY_STORE); } catch (e) {}
     toast("API key deleted");
     openKeyGate();
   });
   document.getElementById("keyBtn").addEventListener("click", openKeyGate);
-  keyOverlay.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && getKey()) closeKeyGate();
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && keyOverlay.classList.contains("open")) closeKeyGate();
+  });
+  keyOverlay.addEventListener("click", function (e) {
+    if (e.target === keyOverlay) closeKeyGate();
   });
 
   function toast(msg) {
@@ -801,6 +810,7 @@
       regenBtn.innerHTML = ICONS.regen;
       regenBtn.addEventListener("click", function () {
         if (streaming) return;
+        if (!getKey()) { openKeyGate(); return; }
         chat.messages.pop();
         save(); renderThread();
         streamReply(chat);
