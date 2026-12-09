@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#212121" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -28,7 +28,13 @@
   button:disabled { cursor: default; }
   ::selection { background: #3d5a80; }
 
-  #app { display: flex; height: 100dvh; }
+  /* Height/offset are synced to the visual viewport on mobile (see script),
+     so the header stays pinned to the top when the keyboard opens instead
+     of being pushed off-screen as the browser pans the page up. */
+  #app {
+    display: flex; height: var(--app-height, 100dvh);
+    transform: translateY(var(--app-offset, 0px));
+  }
 
   /* ---------- Sidebar ---------- */
   #sidebar {
@@ -87,6 +93,7 @@
   #main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
   header {
     height: 56px; flex: 0 0 56px; display: flex; align-items: center; gap: 4px; padding: 0 12px;
+    position: sticky; top: 0; z-index: 30; background: #212121;
   }
   #modelLabel {
     padding: 7px 10px; font-size: 17px; font-weight: 600; color: #ececec; white-space: nowrap;
@@ -1350,6 +1357,31 @@
     }
   });
   window.addEventListener("resize", placeComposer);
+
+  /* ---------- keep the top navbar visible with the keyboard open ----------
+     On mobile the browser shrinks/pans the visual viewport when the
+     keyboard opens, which used to push the header off the top of the
+     screen until the keyboard closed. Sizing #app to the visual
+     viewport and shifting it by the viewport's offset keeps the header
+     (and the composer) inside the visible area at all times. */
+  function syncAppToVisualViewport() {
+    var root = document.documentElement;
+    if (!window.visualViewport || window.innerWidth > 768) {
+      root.style.removeProperty("--app-height");
+      root.style.removeProperty("--app-offset");
+      return;
+    }
+    var vv = window.visualViewport;
+    root.style.setProperty("--app-height", vv.height + "px");
+    root.style.setProperty("--app-offset", vv.offsetTop + "px");
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncAppToVisualViewport);
+    window.visualViewport.addEventListener("scroll", syncAppToVisualViewport);
+  }
+  window.addEventListener("resize", syncAppToVisualViewport);
+  window.addEventListener("orientationchange", syncAppToVisualViewport);
+  syncAppToVisualViewport();
 
   /* ---------- init ---------- */
   load();
